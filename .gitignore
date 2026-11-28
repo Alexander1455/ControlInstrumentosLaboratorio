@@ -1,6 +1,6 @@
-@"
 # Visual Studio
 .vs/
+**/.vs/
 *.user
 *.suo
 
@@ -21,4 +21,3 @@
 # Sistema
 .DS_Store
 Thumbs.db
-"@ | Set-Content ".gitignore"
