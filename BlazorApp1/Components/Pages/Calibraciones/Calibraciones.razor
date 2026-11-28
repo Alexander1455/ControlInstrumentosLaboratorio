@@ -1,0 +1,234 @@
+﻿@page "/calibraciones"
+
+@using BlazorApp1.Components.Models
+@using BlazorApp1.Services
+
+@inject NavigationManager Navigation
+@inject CalibracionService CalibracionService
+@inject SessionService Session
+
+<div class="ci-page-header">
+
+    <div>
+        <h1>Calibraciones</h1>
+
+        <p>
+            Historial de calibración de los instrumentos.
+        </p>
+    </div>
+
+    @if (Session.PuedeEditar)
+    {
+        <button class="ci-btn ci-btn-primary"
+                @onclick="Nueva">
+            + Nueva calibración
+        </button>
+    }
+
+</div>
+
+
+@if (cargando)
+{
+    <div class="ci-card">
+        Cargando calibraciones...
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="ci-message-error">
+        @error
+    </div>
+}
+else
+{
+    <div class="ci-card">
+
+        <div class="ci-table-wrap">
+
+            <table class="ci-table">
+
+                <thead>
+
+                    <tr>
+                        <th>Instrumento</th>
+                        <th>Laboratorio</th>
+                        <th>Fecha envío</th>
+                        <th>Fecha calibración</th>
+                        <th>Vencimiento</th>
+                        <th>Certificado</th>
+                        <th>Resultado</th>
+                        <th>Acciones</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    @if (!calibraciones.Any())
+                    {
+                        <tr>
+                            <td colspan="8">
+                                No existen calibraciones registradas.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var c in calibraciones)
+                        {
+                            <tr>
+
+                                <td>
+                                    <strong>
+                                        @ObtenerCodigoActivo(c)
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    @ObtenerLaboratorio(c)
+                                </td>
+
+                                <td>
+                                    @Fecha(c.FechaEnvio)
+                                </td>
+
+                                <td>
+                                    @Fecha(c.FechaCalibracion)
+                                </td>
+
+                                <td>
+                                    @Fecha(c.FechaVencimiento)
+                                </td>
+
+                                <td>
+                                    @(string.IsNullOrWhiteSpace(
+                                        c.NumeroCertificado)
+                                        ? "-"
+                                        : c.NumeroCertificado)
+                                </td>
+
+                                <td>
+                                    @c.Resultado
+                                </td>
+
+                                <td class="ci-actions">
+
+                                    <button class="ci-btn ci-btn-light"
+                                            @onclick="() => Ver(c.Id)">
+                                        Ver
+                                    </button>
+
+                                    @if (Session.PuedeEditar)
+                                    {
+                                        <button class="ci-btn ci-btn-light"
+                                                @onclick="() => Editar(c.Id)">
+                                            Editar
+                                        </button>
+                                    }
+
+                                </td>
+
+                            </tr>
+                        }
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+}
+
+
+@code {
+
+    private List<CalibracionUi> calibraciones =
+        new();
+
+
+    private bool cargando = true;
+
+    private string error = "";
+
+    private void Ver(long id)
+    {
+        Navigation.NavigateTo(
+            $"/calibraciones/ver/{id}"
+        );
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarCalibraciones();
+    }
+
+
+    private async Task CargarCalibraciones()
+    {
+        try
+        {
+            cargando = true;
+
+            error = "";
+
+            calibraciones =
+                await CalibracionService.ListarAsync();
+        }
+        catch (Exception ex)
+        {
+            error =
+                "No se pudieron cargar las calibraciones. " +
+                ex.Message;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+
+    private static string ObtenerCodigoActivo(
+        CalibracionUi calibracion)
+    {
+        return calibracion.Activo?.Codigo
+               ?? "-";
+    }
+
+
+    private static string ObtenerLaboratorio(
+        CalibracionUi calibracion)
+    {
+        return calibracion.Laboratorio?.Nombre
+               ?? calibracion
+                   .LaboratorioCalibracion?.Nombre
+               ?? "-";
+    }
+
+
+    private void Nueva()
+    {
+        Navigation.NavigateTo(
+            "/calibraciones/nueva"
+        );
+    }
+
+
+    private void Editar(long id)
+    {
+        Navigation.NavigateTo(
+            $"/calibraciones/editar/{id}"
+        );
+    }
+
+
+    private static string Fecha(
+        DateTime? fecha)
+    {
+        return fecha?.ToString(
+            "dd/MM/yyyy"
+        ) ?? "-";
+    }
+}

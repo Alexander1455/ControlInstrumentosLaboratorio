@@ -1,0 +1,248 @@
+﻿@page "/roles"
+
+@using BlazorApp1.Components.Models
+@using BlazorApp1.Services
+
+@inject NavigationManager Navigation
+@inject SessionService Session
+@inject AuthorityService AuthorityService
+
+
+<div class="ci-page-header">
+
+    <div>
+        <h1>Roles</h1>
+
+        <p>
+            Roles definidos para el control de acceso al sistema.
+        </p>
+    </div>
+
+</div>
+
+
+@if (cargando)
+{
+    <div class="ci-card">
+        Cargando roles...
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="ci-message-error">
+        @error
+    </div>
+}
+else
+{
+    <div class="ci-card">
+
+        <div class="ci-table-wrap">
+
+            <table class="ci-table">
+
+                <thead>
+                    <tr>
+                        <th>Rol</th>
+                        <th>Authority JHipster</th>
+                        <th>Descripción</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @if (!roles.Any())
+                    {
+                        <tr>
+                            <td colspan="3">
+                                No existen roles registrados.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var rol in roles)
+                        {
+                            <tr>
+
+                                <td>
+                                    <strong>
+                                        @ObtenerNombreRol(rol.Name)
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    @rol.Name
+                                </td>
+
+                                <td>
+                                    @ObtenerDescripcion(rol.Name)
+                                </td>
+
+                            </tr>
+                        }
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+}
+
+
+@code {
+
+    private List<AuthorityUi> roles =
+        new();
+
+    private bool cargando =
+        true;
+
+    private string error =
+        "";
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.RestaurarSesionAsync();
+
+
+        if (!Session.EsAdmin)
+        {
+            Navigation.NavigateTo(
+                "/dashboard"
+            );
+
+            return;
+        }
+
+
+        await CargarRoles();
+    }
+
+
+    private async Task CargarRoles()
+    {
+        try
+        {
+            cargando =
+                true;
+
+            error =
+                "";
+
+
+            var authorities =
+                await AuthorityService
+                    .ListarAsync();
+
+
+            /*
+             * ROLE_USER es una authority
+             * técnica base de JHipster.
+             *
+             * Para nuestra aplicación solamente
+             * mostramos los roles funcionales:
+             *
+             * ADMIN
+             * TECNICO
+             * CONSULTA
+             */
+            roles =
+                authorities
+                    .Where(
+                        x =>
+                            x.Name ==
+                            "ROLE_ADMIN"
+                            ||
+                            x.Name ==
+                            "ROLE_TECNICO"
+                            ||
+                            x.Name ==
+                            "ROLE_CONSULTA"
+                    )
+                    .OrderBy(
+                        x =>
+                            OrdenRol(
+                                x.Name
+                            )
+                    )
+                    .ToList();
+        }
+        catch (Exception ex)
+        {
+            error =
+                "No se pudieron cargar los roles. "
+                +
+                ex.Message;
+        }
+        finally
+        {
+            cargando =
+                false;
+        }
+    }
+
+
+    private static int OrdenRol(
+        string authority)
+    {
+        return authority switch
+        {
+            "ROLE_ADMIN" =>
+                1,
+
+            "ROLE_TECNICO" =>
+                2,
+
+            "ROLE_CONSULTA" =>
+                3,
+
+            _ =>
+                99
+        };
+    }
+
+
+    private static string ObtenerNombreRol(
+        string authority)
+    {
+        return authority switch
+        {
+            "ROLE_ADMIN" =>
+                "ADMIN",
+
+            "ROLE_TECNICO" =>
+                "TECNICO",
+
+            "ROLE_CONSULTA" =>
+                "CONSULTA",
+
+            _ =>
+                authority
+        };
+    }
+
+
+    private static string ObtenerDescripcion(
+        string authority)
+    {
+        return authority switch
+        {
+            "ROLE_ADMIN" =>
+                "Administrador general del sistema con acceso total.",
+
+            "ROLE_TECNICO" =>
+                "Personal técnico con permisos para consultar, crear, editar y gestionar instrumentos y calibraciones.",
+
+            "ROLE_CONSULTA" =>
+                "Usuario con acceso únicamente de lectura y consulta.",
+
+            _ =>
+                "Rol del sistema."
+        };
+    }
+}

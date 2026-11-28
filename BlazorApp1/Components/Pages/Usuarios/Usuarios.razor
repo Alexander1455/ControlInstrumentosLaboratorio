@@ -1,0 +1,246 @@
+﻿@page "/usuarios"
+
+@using BlazorApp1.Components.Models
+@using BlazorApp1.Components.Shared
+@using BlazorApp1.Services
+
+@inject NavigationManager Navigation
+@inject UsuarioService UsuarioService
+@inject SessionService Session
+
+
+<div class="ci-page-header">
+
+    <div>
+        <h1>Usuarios</h1>
+
+        <p>
+            Administra las cuentas de acceso del sistema.
+        </p>
+    </div>
+
+    @if (Session.EsAdmin)
+    {
+        <button class="ci-btn ci-btn-primary"
+                @onclick="Nuevo">
+            + Nuevo usuario
+        </button>
+    }
+
+</div>
+
+
+@if (!Session.EsAdmin)
+{
+    <div class="ci-message-error">
+        No tiene permisos para acceder a esta sección.
+    </div>
+}
+else if (cargando)
+{
+    <div class="ci-card">
+        Cargando usuarios...
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="ci-message-error">
+        @error
+    </div>
+}
+else
+{
+    <div class="ci-card">
+
+        <div class="ci-table-wrap">
+
+            <table class="ci-table">
+
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Correo</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @if (!usuarios.Any())
+                    {
+                        <tr>
+                            <td colspan="5">
+                                No existen usuarios registrados.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var usuario in usuarios)
+                        {
+                            <tr>
+
+                                <td>
+                                    <strong>
+                                        @usuario.Login
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    @(string.IsNullOrWhiteSpace(
+                                        usuario.Email)
+                                        ? "-"
+                                        : usuario.Email)
+                                </td>
+
+                                <td>
+                                    @ObtenerRol(usuario)
+                                </td>
+
+                                <td>
+                                    <EstadoBadge Estado="@ObtenerEstado(usuario)" />
+                                </td>
+
+                                <td>
+                                    <button class="ci-btn ci-btn-light"
+                                            @onclick="() => Editar(usuario.Login)">
+                                        Editar
+                                    </button>
+                                </td>
+
+                            </tr>
+                        }
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+}
+
+
+@code {
+
+    private List<JhiUserUi> usuarios = new();
+
+    private bool cargando = true;
+
+    private string error = "";
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.RestaurarSesionAsync();
+
+        if (!Session.EsAdmin)
+        {
+            Navigation.NavigateTo(
+                "/dashboard"
+            );
+
+            return;
+        }
+
+        await CargarUsuarios();
+    }
+
+
+    private async Task CargarUsuarios()
+    {
+        try
+        {
+            cargando = true;
+
+            error = "";
+
+            var todos =
+                await UsuarioService
+                    .ListarAsync();
+
+
+            usuarios =
+                todos
+                    .Where(
+                        x =>
+                            x.Authorities.Contains(
+                                "ROLE_ADMIN"
+                            )
+                            ||
+                            x.Authorities.Contains(
+                                "ROLE_TECNICO"
+                            )
+                            ||
+                            x.Authorities.Contains(
+                                "ROLE_CONSULTA"
+                            )
+                    )
+                    .ToList();
+        }
+        catch (Exception ex)
+        {
+            error =
+                "No se pudieron cargar los usuarios. "
+                + ex.Message;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+
+    private static string ObtenerRol(
+        JhiUserUi usuario)
+    {
+        if (usuario.Authorities.Contains(
+                "ROLE_ADMIN"))
+        {
+            return "ADMIN";
+        }
+
+        if (usuario.Authorities.Contains(
+                "ROLE_TECNICO"))
+        {
+            return "TECNICO";
+        }
+
+        if (usuario.Authorities.Contains(
+                "ROLE_CONSULTA"))
+        {
+            return "CONSULTA";
+        }
+
+        return "SIN ROL";
+    }
+
+
+    private static string ObtenerEstado(
+        JhiUserUi usuario)
+    {
+        return usuario.Activated
+            ? "ACTIVO"
+            : "INACTIVO";
+    }
+
+
+    private void Nuevo()
+    {
+        Navigation.NavigateTo(
+            "/usuarios/nuevo"
+        );
+    }
+
+
+    private void Editar(
+        string login)
+    {
+        Navigation.NavigateTo(
+            $"/usuarios/editar/{login}"
+        );
+    }
+}

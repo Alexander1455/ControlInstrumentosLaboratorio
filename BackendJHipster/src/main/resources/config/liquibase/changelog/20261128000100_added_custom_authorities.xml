@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="
+        http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+
+  <changeSet
+      id="20261128000100-1"
+      author="john">
+
+    <preConditions onFail="MARK_RAN">
+
+      <sqlCheck expectedResult="0">
+        SELECT COUNT(*)
+        FROM jhi_authority
+        WHERE name = 'ROLE_TECNICO'
+      </sqlCheck>
+
+    </preConditions>
+
+
+    <insert tableName="jhi_authority">
+
+      <column
+          name="name"
+          value="ROLE_TECNICO"/>
+
+    </insert>
+
+  </changeSet>
+
+
+  <changeSet
+      id="20261128000100-2"
+      author="john">
+
+    <preConditions onFail="MARK_RAN">
+
+      <sqlCheck expectedResult="0">
+        SELECT COUNT(*)
+        FROM jhi_authority
+        WHERE name = 'ROLE_CONSULTA'
+      </sqlCheck>
+
+    </preConditions>
+
+
+    <insert tableName="jhi_authority">
+
+      <column
+          name="name"
+          value="ROLE_CONSULTA"/>
+
+    </insert>
+
+  </changeSet>
+
+
+  <!--
+        Migrar los roles que ya teníamos
+        en USUARIO + ROL hacia las
+        authorities nativas de JHipster.
+    -->
+  <changeSet
+      id="20261128000100-3"
+      author="john">
+
+    <sql>
+
+      INSERT INTO jhi_user_authority
+      (
+      user_id,
+      authority_name
+      )
+
+      SELECT DISTINCT
+
+      ju.id,
+
+      CASE UPPER(r.nombre)
+
+      WHEN 'ADMIN'
+      THEN 'ROLE_ADMIN'
+
+      WHEN 'TECNICO'
+      THEN 'ROLE_TECNICO'
+
+      WHEN 'CONSULTA'
+      THEN 'ROLE_CONSULTA'
+
+      END
+
+      FROM jhi_user ju
+
+      INNER JOIN usuario u
+      ON LOWER(u.username)
+      =
+      LOWER(ju.login)
+
+      INNER JOIN rol r
+      ON r.id = u.rol_id
+
+      WHERE
+      UPPER(r.nombre)
+      IN (
+      'ADMIN',
+      'TECNICO',
+      'CONSULTA'
+      )
+
+      AND NOT EXISTS
+      (
+      SELECT 1
+
+      FROM jhi_user_authority jua
+
+      WHERE
+      jua.user_id = ju.id
+
+      AND
+      jua.authority_name =
+      CASE UPPER(r.nombre)
+
+      WHEN 'ADMIN'
+      THEN 'ROLE_ADMIN'
+
+      WHEN 'TECNICO'
+      THEN 'ROLE_TECNICO'
+
+      WHEN 'CONSULTA'
+      THEN 'ROLE_CONSULTA'
+
+      END
+      );
+
+    </sql>
+
+  </changeSet>
+
+
+</databaseChangeLog>

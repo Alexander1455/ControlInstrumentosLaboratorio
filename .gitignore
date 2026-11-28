@@ -1,0 +1,24 @@
+@"
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# .NET / Blazor
+**/bin/
+**/obj/
+
+# Java / Maven / JHipster
+**/target/
+**/node_modules/
+
+# IDE
+.idea/
+
+# Logs
+*.log
+
+# Sistema
+.DS_Store
+Thumbs.db
+"@ | Set-Content ".gitignore"

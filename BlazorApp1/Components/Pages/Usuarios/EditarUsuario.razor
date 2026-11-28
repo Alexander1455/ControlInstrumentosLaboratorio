@@ -1,0 +1,368 @@
+﻿@page "/usuarios/editar/{Login}"
+
+@using BlazorApp1.Components.Models
+@using BlazorApp1.Services
+
+@inject NavigationManager Navigation
+@inject UsuarioService UsuarioService
+@inject SessionService Session
+
+
+<div class="ci-page-header">
+
+    <div>
+        <h1>Editar usuario</h1>
+
+        <p>
+            Modifica el correo, rol y estado de la cuenta.
+        </p>
+    </div>
+
+</div>
+
+
+@if (cargando)
+{
+    <div class="ci-card">
+        Cargando usuario...
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="ci-message-error">
+        @error
+    </div>
+}
+else
+{
+    <div class="ci-card ci-form-grid">
+
+        <div>
+            <label>Usuario</label>
+
+            <input class="ci-input"
+                   value="@usuario.Login"
+                   disabled />
+        </div>
+
+
+        <div>
+            <label>Correo</label>
+
+            <input class="ci-input"
+                   type="email"
+                   @bind="usuario.Email" />
+        </div>
+
+
+        <div>
+            <label>Rol</label>
+
+            <select class="ci-input"
+                    @bind="rolSeleccionado"
+                    disabled="@esAdministrador">
+
+                @if (esAdministrador)
+                {
+                    <option value="ADMIN">
+                        ADMIN
+                    </option>
+                }
+                else
+                {
+                    <option value="TECNICO">
+                        TECNICO
+                    </option>
+
+                    <option value="CONSULTA">
+                        CONSULTA
+                    </option>
+                }
+
+            </select>
+        </div>
+
+
+        <div>
+            <label>Estado</label>
+
+            <select class="ci-input"
+                    @bind="estadoSeleccionado"
+                    disabled="@esAdministrador">
+
+                <option value="ACTIVO">
+                    ACTIVO
+                </option>
+
+                <option value="INACTIVO">
+                    INACTIVO
+                </option>
+
+            </select>
+        </div>
+
+    </div>
+
+
+    @if (esAdministrador)
+    {
+        <div class="ci-card">
+
+            <strong>
+                Cuenta administrativa protegida
+            </strong>
+
+            <p>
+                El administrador principal no puede cambiar
+                de rol ni ser desactivado.
+            </p>
+
+        </div>
+    }
+
+
+    <div class="ci-footer-actions">
+
+        <button class="ci-btn ci-btn-light"
+                @onclick="Cancelar"
+                disabled="@guardando">
+            Cancelar
+        </button>
+
+        <button class="ci-btn ci-btn-primary"
+                @onclick="Guardar"
+                disabled="@guardando">
+
+            @(guardando
+                ? "Guardando..."
+                : "Guardar cambios")
+
+        </button>
+
+    </div>
+}
+
+
+@code {
+
+    [Parameter]
+    public string Login { get; set; } = "";
+
+
+    private JhiUserUi usuario = new();
+
+    private string rolSeleccionado = "";
+
+    private string estadoSeleccionado = "";
+
+    private bool cargando = true;
+
+    private bool guardando;
+
+    private bool esAdministrador;
+
+    private string error = "";
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.RestaurarSesionAsync();
+
+        if (!Session.EsAdmin)
+        {
+            Navigation.NavigateTo(
+                "/dashboard"
+            );
+
+            return;
+        }
+
+        await CargarUsuario();
+    }
+
+
+    private async Task CargarUsuario()
+    {
+        try
+        {
+            cargando = true;
+
+            error = "";
+
+            var encontrado =
+                await UsuarioService
+                    .ObtenerAsync(Login);
+
+            if (encontrado is null)
+            {
+                error =
+                    "No se encontró el usuario.";
+
+                return;
+            }
+
+            usuario = encontrado;
+
+
+            esAdministrador =
+                usuario.Authorities.Contains(
+                    "ROLE_ADMIN"
+                );
+
+
+            if (esAdministrador)
+            {
+                rolSeleccionado =
+                    "ADMIN";
+            }
+            else if (
+                usuario.Authorities.Contains(
+                    "ROLE_TECNICO"
+                ))
+            {
+                rolSeleccionado =
+                    "TECNICO";
+            }
+            else if (
+                usuario.Authorities.Contains(
+                    "ROLE_CONSULTA"
+                ))
+            {
+                rolSeleccionado =
+                    "CONSULTA";
+            }
+            else
+            {
+                rolSeleccionado =
+                    "CONSULTA";
+            }
+
+
+            estadoSeleccionado =
+                usuario.Activated
+                    ? "ACTIVO"
+                    : "INACTIVO";
+        }
+        catch (Exception ex)
+        {
+            error =
+                "No se pudo cargar el usuario. "
+                + ex.Message;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+
+    private async Task Guardar()
+    {
+        error = "";
+
+        if (string.IsNullOrWhiteSpace(
+                usuario.Email))
+        {
+            error =
+                "Debe ingresar el correo.";
+
+            return;
+        }
+
+
+        try
+        {
+            guardando = true;
+
+
+            if (esAdministrador)
+            {
+                usuario.Activated =
+                    true;
+
+                usuario.Authorities =
+                    new HashSet<string>
+                    {
+                        "ROLE_ADMIN",
+                        "ROLE_USER"
+                    };
+            }
+            else
+            {
+                usuario.Activated =
+                    estadoSeleccionado
+                    == "ACTIVO";
+
+
+                usuario.Authorities =
+                    new HashSet<string>
+                    {
+                        "ROLE_USER"
+                    };
+
+
+                if (rolSeleccionado ==
+                    "TECNICO")
+                {
+                    usuario.Authorities.Add(
+                        "ROLE_TECNICO"
+                    );
+                }
+                else
+                {
+                    usuario.Authorities.Add(
+                        "ROLE_CONSULTA"
+                    );
+                }
+            }
+
+
+            if (string.IsNullOrWhiteSpace(
+                    usuario.LangKey))
+            {
+                usuario.LangKey =
+                    "es";
+            }
+
+
+            var actualizado =
+                await UsuarioService
+                    .ActualizarAsync(
+                        Login,
+                        usuario
+                    );
+
+
+            if (actualizado is null)
+            {
+                error =
+                    "No se pudo actualizar el usuario.";
+
+                return;
+            }
+
+
+            Navigation.NavigateTo(
+                "/usuarios"
+            );
+        }
+        catch (Exception ex)
+        {
+            error =
+                "No se pudo actualizar el usuario. "
+                + ex.Message;
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+
+    private void Cancelar()
+    {
+        Navigation.NavigateTo(
+            "/usuarios"
+        );
+    }
+}
